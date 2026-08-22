@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.ipynb_checkpoints/
+
+# Data outputs (regenerated from sources)
+data/*.db
+data/*.sqlite
+data/processed/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Keep raw source data tracked (uncomment to ignore large raw files)
+# *.csv
+# *.xlsx
+
+# Root-level copies of data files that also live under data/ are not tracked;
+# the canonical copies live in data/. (Some stay locked at root by other tools.)
+/Copper Futures Historical Data2001to2020.csv
+/Copper Futures Historical Data2020to2026.csv
+/fixed_income_historical.csv
+/usd_price_2001to2025.xlsx
+/usd_price_2011to2026.xlsx
+/Final Project.pdf
