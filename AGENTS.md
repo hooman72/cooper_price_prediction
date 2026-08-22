@@ -53,6 +53,11 @@ script or notebook.
   / MAPE 4.3%). Tables `kronos_fi_backtest`, `kronos_fi_forecast`; chart
   `outputs/kronos_fi_live_forecast.png`. Full write-up:
   `docs/kronos_forecasting.md`. Shared helpers: `src/kronos_utils.py`.
+- Step 2e (EDA) complete: `src/eda.py` produces nine exploratory charts
+  (`outputs/eda_*.png`) and `docs/eda_findings.md` narrates them. Key finding:
+  a -22.05% single-day move on 2025-07-31 is internally consistent (no
+  cleaning rule fired) but beyond any COMEX limit -- flagged as a probable
+  undetected corruption.
 - Step 3 complete: `src/features.py` + `src/feature_engineering.py` build the
   13-feature modeling matrix (daily/weekly return, SMA distances, weekly
   volatility, multi-day deltas, fixed-income + USD/IRR macro) stored in table
@@ -69,6 +74,13 @@ script or notebook.
   (metric bars, forecast paths, per-origin MAE, directional accuracy,
   feature importance, correlation heatmap) into `outputs/`. `results.md` at
   the repo root is the **analysis-only report** (no implementation details).
+- Step 6 complete: `docs/managerial_interpretation.md` answers the brief's
+  four managerial questions; `docs/final_report.md` is the 4-page assembled
+  report (goal, data, EDA, models, interpretation, next steps). Both are
+  converted to PDF by `scripts/build_report_pdfs.py` (ReportLab).
+  `scripts/make_notebook.py` generates and executes
+  `notebooks/copper_analysis.ipynb` (the brief's required notebook).
+  Public repo: https://github.com/hooman72/cooper_price_prediction
 
 ## Key data notes (important for future steps)
 

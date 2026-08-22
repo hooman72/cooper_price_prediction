@@ -3,6 +3,20 @@
 University project for predicting copper futures prices using historical market data
 and macroeconomic indicators.
 
+**Repository**: https://github.com/hooman72/cooper_price_prediction (public -- this
+repo IS the submission; code does not need to be sent separately).
+
+## What to submit
+
+| Deliverable | File |
+|---|---|
+| Complete notebook (executed, with explanations) | `notebooks/copper_analysis.ipynb` |
+| Final report, 2-4 pages (PDF) | `docs/final_report.pdf` |
+| Managerial interpretation (PDF) | `docs/managerial_interpretation.pdf` |
+| Full results comparison (analysis only) | `results.md` |
+| EDA charts + findings | `outputs/eda_*.png`, `docs/eda_findings.md` |
+| Everything else (code, data lineage) | this repository (see the GitHub URL above) |
+
 ## Data sources
 
 All raw files live under `data/`. They are ingested into a single SQLite database
@@ -85,6 +99,7 @@ AGENTS.md    guidance for AI agents working on this repo
       precision, change_pct mismatch, broken OHLC) and impute missing data
       (copper volume, USD persian_date). Clean tables keep originals + flags.
 - [x] Step 2s — Date-gap analysis; USD/IRR made gapless by interpolation.
+- [x] Step 2e — EDA: nine charts + findings (`src/eda.py`, `docs/eda_findings.md`).
 - [x] Step 3 — Feature engineering: daily/weekly return, moving averages,
       weekly volatility, multi-day changes + macro features (`modeling_features`).
 - [x] Step 4a — Kronos-base forecasting + MAE/RMSE backtest vs naive baseline.
@@ -92,14 +107,19 @@ AGENTS.md    guidance for AI agents working on this repo
 - [x] Step 4c — Classical ML (Linear Regression / Random Forest / XGBoost /
       LightGBM) on engineered features, same backtest protocol.
 - [x] Step 5 — Comparison visuals + `results.md` (analysis-only report).
+- [x] Step 6 — EDA, managerial interpretation, final report (PDFs) +
+      executed notebook.
 
 See `results.md` for the model comparison: **XGBoost wins** (MAE 0.209), all
 three tree ensembles beat both Kronos variants, and plain Kronos trails even
-the naive baseline (full write-up in `docs/kronos_forecasting.md`).
+the naive baseline. Managerial interpretation and the 4-page final report are
+in `docs/` (both as `.md` and `.pdf`); the executed notebook is
+`notebooks/copper_analysis.ipynb`.
 
 ## Tech stack
 
-- Python 3.14
-- pandas, numpy, scikit-learn, openpyxl, jdatetime
+- Python 3.14 (data pipeline), 3.12 venv (modeling -- Kronos pins)
+- pandas, numpy, scikit-learn, xgboost, lightgbm, torch (CPU), reportlab
+- Kronos foundation model (vendored, MIT)
 - SQLite (standard library `sqlite3`)
 - git
