@@ -62,48 +62,66 @@ forward recursively to produce 30-day paths).
 
 **Models.** Linear Regression, Random Forest, XGBoost, LightGBM (all trained
 on the engineered features), the pretrained Kronos foundation model
-(102M-parameter daily OHLCV forecaster), and a Kronos+fixed-income blend.
-Every model was evaluated on the same three historical 30-day windows with
-identical metrics.
+(102M-parameter daily OHLCV forecaster), a Kronos+fixed-income blend, and an
+**aggregating ensemble** that combines all six with inverse-RMSE weighting
+and a confidence score. Every model was evaluated on the same three
+historical 30-day windows with identical metrics.
 
 | Model | MAE (USD/lb) | RMSE | MAPE | Dir. accuracy |
 |---|---:|---:|---:|---:|
-| XGBoost | **0.209** | **0.258** | **3.35%** | **58.6%** |
+| XGBoost | **0.209** | **0.258** | **3.35%** | 58.6% |
 | LightGBM | 0.249 | 0.301 | 4.00% | 55.2% |
 | Random Forest | 0.262 | 0.306 | 4.19% | 54.0% |
+| **Ensemble (all 6)** | 0.268 | 0.309 | 4.28% | **62.1%** |
 | Kronos + fixed-income | 0.271 | 0.312 | 4.32% | 50.6% |
 | Naive (last price) | 0.303 | 0.344 | 4.84% | 1.1% |
 | Linear Regression | 0.351 | 0.397 | 5.61% | 49.4% |
 | Kronos-base | 1.038 | 1.081 | 16.57% | 46.6% |
 
 **How well did the models do?** All three tree ensembles beat the naive
-baseline by 15-30% on MAE -- a real, if modest, edge. XGBoost is best on
-every metric and is the only model with a meaningful direction edge (58.6%
-vs a coin flip). Linear regression is hurt by feature collinearity; plain
+baseline by 15-30% on MAE -- a real, if modest, edge. XGBoost is the best
+point model. The ensemble trades a little point accuracy for the **best
+directional accuracy in the study (62.1%)** -- averaging across models with
+partly independent errors smooths individual misjudgements into a more
+robust up/down call. Linear regression is hurt by feature collinearity; plain
 Kronos -- a 5-minute-bar pretrained foundation model -- over-extrapolates
 trends on daily data and finishes last, though its fixed-income-corrected
 blend recovers to mid-pack. Model rankings are not stable across the three
-windows, so family-level conclusions (boosted trees best) are more
-trustworthy than any single number.
+windows, so family-level conclusions (boosted trees best on points, ensemble
+best on direction) are more trustworthy than any single number.
 
-**Live outlook (from 2026-07-31):** the classical models project copper at
-+1% to +7.5% over 30 trading days; the (backtest-weak) Kronos variants call
--9% to -15% and are discounted.
+**Ensemble live forecast at 1 / 7 / 14 / 30 days** (from close 6.441 on
+2026-07-31, confidence 0.54 -- moderate model agreement):
 
-Full comparison with charts: `results.md` and `outputs/fig_*.png`.
+| Horizon | Forecast | Change | 80% interval | 95% interval |
+|---|---:|---:|---|---|
+| 1 day | 6.423 | -0.27% | [6.29, 6.51] | [6.13, 6.51] |
+| 7 days | 6.363 | -1.21% | [6.04, 6.53] | [5.61, 6.53] |
+| 14 days | 6.403 | -0.60% | [5.95, 6.67] | [5.41, 6.67] |
+| 30 days | 6.492 | +0.80% | [5.93, 6.92] | [5.38, 6.92] |
+
+The intervals widen with horizon and capture genuine model disagreement
+rather than a fitted distribution. The honest reading: **flat copper over the
+next month** -- the point forecast stays within 1% of the current price at
+every horizon, and the 80% interval at 30 days comfortably includes the
+current price.
+
+Full comparison with charts: `results.md` and `outputs/fig_*.png`,
+`outputs/ensemble_*.png`.
 
 ## 5. Managerial interpretation (summary)
 
 - **Decision support**: yes, as an input -- a ~3.4% average monthly error
   band supports procurement timing and hedge sizing; it cannot support
-  leveraged speculation.
-- **Forecastability**: partial -- consistent 55-60% directional accuracy is
+  leveraged speculation. The ensemble's 62.1% directional accuracy makes it
+  the most reliable "up or down" indicator in the study.
+- **Forecastability**: partial -- consistent 55-62% directional accuracy is
   the signature of a weakly efficient market; expect the edge to be unstable
   and consumed by costs.
 - **Reading a prediction**: the sign of the predicted change advises
-  advancing vs delaying purchases; at the data cut-off the honest reading is
-  "flat to mildly rising", with any call beyond +/-5% to be checked against
-  fundamentals before acting.
+  advancing vs delaying purchases; at the data cut-off the ensemble's honest
+  call is "flat" (+0.8% over 30 days, confidence 0.54), with any call beyond
+  +/-5% to be checked against fundamentals before acting.
 - **Limitations**: three evaluation windows only; one probable undetected
   data corruption (2025-07-31); macro series contribute mainly at longer
   horizons; no transaction-cost analysis.
@@ -120,5 +138,6 @@ The full discussion is in `docs/managerial_interpretation.md` (and its PDF).
    at weekly/monthly horizons; the current pipeline generalises directly.
 4. **Cost-aware evaluation**: convert directional accuracy into a simulated
    P&L net of spreads and fees.
-5. **Ensemble**: average XGBoost/LightGBM/RF paths -- their errors are
-   partly independent, so the ensemble should dominate any single model.
+5. **Ensemble tuning**: the current inverse-RMSE ensemble already delivers
+   the best directional accuracy (62.1%); stacking or Bayesian model
+   averaging could sharpen the point forecast further.

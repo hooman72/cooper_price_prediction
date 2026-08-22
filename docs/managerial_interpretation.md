@@ -7,21 +7,24 @@ https://github.com/hooman72/cooper_price_prediction.
 
 ## 1. Can this model help decision-making?
 
-**Yes -- as one input among several, not as an oracle.** The best model
+**Yes -- as one input among several, not as an oracle.** The best point model
 (XGBoost) predicts the average next-month copper price to within roughly
-0.21 USD/lb (about 3.4% of the current price of ~6.44 USD/lb), and gets the
-day-to-day direction right about 59% of the time. For planning decisions --
-budgeting input costs, timing procurement, setting hedge ratios -- a 3-4%
-average error band is genuinely useful: it is tight enough to distinguish a
-"flat month" from a "5% move" scenario. It is far too loose to support
-day-trading or leveraged positions, where a 3% error in either direction can
-erase any edge.
+0.21 USD/lb (about 3.4% of the current price of ~6.44 USD/lb). The
+**aggregating ensemble** -- which combines all six models weighted by their
+backtest accuracy -- gets the day-to-day direction right **62.1%** of the
+time, the best in the study, and provides explicit 80%/95% confidence
+intervals at 1, 7, 14 and 30 days. For planning decisions -- budgeting input
+costs, timing procurement, setting hedge ratios -- a 3-4% average error
+band plus a directional call is genuinely useful: it is tight enough to
+distinguish a "flat month" from a "5% move" scenario. It is far too loose to
+support day-trading or leveraged positions, where a 3% error in either
+direction can erase any edge.
 
 The practical value is in **scenario framing**. A procurement manager can use
-the model band (+/-4% over a month) to decide whether to lock in prices now
-or wait; the model's honest answer most of the time will be "the next month
-looks like the recent past", which itself is decision-relevant when the
-alternative is guessing.
+the ensemble's interval (e.g. 80% range of 5.93-6.92 USD/lb at 30 days) to
+decide whether to lock in prices now or wait; the model's honest answer at
+the data cut-off is "the next month looks flat" (point +0.8%, confidence
+0.54), which itself is decision-relevant when the alternative is guessing.
 
 ## 2. Is the market forecastable at all?
 
@@ -30,11 +33,13 @@ alternative is guessing.
 - A naive "tomorrow equals today" rule is hard to beat on point error -- it
   already achieves ~4.8% MAPE over a 30-day horizon.
 - The best models beat it by 15-30% on error and, more importantly, by
-  8-9 percentage points on directional accuracy (58.6% vs ~50% coin flip).
-  Consistent 55-60% directional accuracy is the signature of a weakly
-  efficient market: there is real signal, but it is quickly consumed.
+  8-12 percentage points on directional accuracy (the ensemble reaches 62.1%
+  vs ~50% coin flip). Consistent 55-62% directional accuracy is the signature
+  of a weakly efficient market: there is real signal, but it is quickly
+  consumed.
 - Deep-learning "foundation" models (Kronos) *underperformed* the naive rule
-  on this daily data -- additional model complexity bought nothing.
+  on this daily data -- additional model complexity bought nothing on its
+  own, though it contributes to the ensemble.
 
 So: copper is **not** efficiently forecastable at daily horizon in the
 strong sense, but short-horizon momentum/trend and macro-rate information
@@ -50,17 +55,17 @@ Two readings, both important:
   means the model expects copper to be dearer next month; buyers with
   flexible timing should consider advancing purchases or hedging; sellers
   (miners, scrap holders) can reasonably wait. A negative prediction
-  reverses the advice. With ~59% directional accuracy, each individual call
-  is only slightly better than a coin flip -- the value comes from acting on
-  many independent calls, not from trusting one.
+  reverses the advice. With the ensemble's 62.1% directional accuracy, each
+  individual call is only modestly better than a coin flip -- the value
+  comes from acting on many independent calls, not from trusting one.
 - **Level of the forecast itself.** Our models always produce a positive
   price (they predict returns around the last observed price); a *negative
   or zero* price would signal a broken model, not a market view. The
-  meaningful managerial quantity is the predicted 30-day change: at the last
-  data point (2026-07-31), the classical models cluster between +1% and
-  +7.5%, i.e. a flat-to-mildly-rising copper market into September 2026.
-  The two deep-model variants, both poor performers on the backtest,
-  instead call -9% to -15%; we discount those.
+  meaningful managerial quantity is the predicted change at a chosen
+  horizon. The ensemble gives explicit point + interval forecasts at 1, 7,
+  14 and 30 days; at the last data point (2026-07-31) it calls the market
+  essentially flat (-0.3% at 1 day, +0.8% at 30 days) with an 80% range of
+  5.93-6.92 USD/lb at 30 days.
 
 ## 4. What are the limitations of our analysis?
 
@@ -87,8 +92,10 @@ Two readings, both important:
 
 ## Bottom line for management
 
-Treat the XGBoost forecast band as a cheap, reproducible second opinion on
-copper's next month -- useful for procurement timing and hedge sizing,
-useless for speculation. Trust direction more than magnitude, re-estimate
-quarterly, and investigate any predicted move beyond +/-5% against
-fundamental news before acting on it.
+Treat the ensemble forecast -- point plus 80%/95% interval at 1, 7, 14 and
+30 days, with its confidence score -- as a cheap, reproducible second
+opinion on copper's next month. Use it for procurement timing and hedge
+sizing; do not use it for speculation. The ensemble's 62.1% directional
+accuracy is the most robust "up or down" signal in the study. Trust
+direction more than magnitude, re-estimate quarterly, and investigate any
+predicted move beyond +/-5% against fundamental news before acting on it.
