@@ -53,6 +53,22 @@ script or notebook.
   / MAPE 4.3%). Tables `kronos_fi_backtest`, `kronos_fi_forecast`; chart
   `outputs/kronos_fi_live_forecast.png`. Full write-up:
   `docs/kronos_forecasting.md`. Shared helpers: `src/kronos_utils.py`.
+- Step 3 complete: `src/features.py` + `src/feature_engineering.py` build the
+  13-feature modeling matrix (daily/weekly return, SMA distances, weekly
+  volatility, multi-day deltas, fixed-income + USD/IRR macro) stored in table
+  `modeling_features`. Models predict next-day **return** (target_1d), not
+  absolute price -- prevents linear-model divergence in recursive rollouts.
+- Step 4c complete: `src/predict_baselines.py` trains LinearRegression
+  (StandardScaler pipeline), RandomForest, XGBoost, LightGBM on those
+  features with the same 3-origin/30-day protocol as Kronos; recursive
+  rollout recomputes price features per step, forward-fills macro features.
+  Tables `baselines_backtest`, `baseline_forecast_<model>`,
+  `baselines_importance`. **XGBoost best overall (MAE 0.209, beats all
+  Kronos variants and naive)**.
+- Step 5 complete: `src/visualize_results.py` renders six comparison charts
+  (metric bars, forecast paths, per-origin MAE, directional accuracy,
+  feature importance, correlation heatmap) into `outputs/`. `results.md` at
+  the repo root is the **analysis-only report** (no implementation details).
 
 ## Key data notes (important for future steps)
 

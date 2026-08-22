@@ -69,10 +69,11 @@ data/        raw source files + generated SQLite database
 docs/        project brief and supporting documentation
 external/    vendored third-party code (Kronos)
 outputs/     forecast charts (generated)
+results.md   comparison-and-analysis-only results report
 scripts/     one-off analysis / utility scripts (future steps)
 src/         main pipeline code (ingestion, features, models, ...)
 requirements.txt        data-pipeline dependencies (system Python 3.14)
-requirements-kronos.txt frozen venv for the Kronos steps (Python 3.12)
+requirements-kronos.txt frozen venv for the modeling steps (Python 3.12)
 README.md
 AGENTS.md    guidance for AI agents working on this repo
 ```
@@ -84,13 +85,17 @@ AGENTS.md    guidance for AI agents working on this repo
       precision, change_pct mismatch, broken OHLC) and impute missing data
       (copper volume, USD persian_date). Clean tables keep originals + flags.
 - [x] Step 2s — Date-gap analysis; USD/IRR made gapless by interpolation.
+- [x] Step 3 — Feature engineering: daily/weekly return, moving averages,
+      weekly volatility, multi-day changes + macro features (`modeling_features`).
 - [x] Step 4a — Kronos-base forecasting + MAE/RMSE backtest vs naive baseline.
 - [x] Step 4b — Fixed-income residual-correction blend on top of Kronos.
-- [ ] Step 5 — Results, backtesting, and report.
+- [x] Step 4c — Classical ML (Linear Regression / Random Forest / XGBoost /
+      LightGBM) on engineered features, same backtest protocol.
+- [x] Step 5 — Comparison visuals + `results.md` (analysis-only report).
 
-See `docs/kronos_forecasting.md` for the full Step 4 write-up: plain
-Kronos-base loses to the naive baseline on daily data (MAE 1.05 vs 0.30), but
-the fixed-income blend beats both (MAE 0.27).
+See `results.md` for the model comparison: **XGBoost wins** (MAE 0.209), all
+three tree ensembles beat both Kronos variants, and plain Kronos trails even
+the naive baseline (full write-up in `docs/kronos_forecasting.md`).
 
 ## Tech stack
 
