@@ -32,15 +32,54 @@ often than a coin flip.
 
 | Model | MAE (USD/lb) | RMSE | MAPE | Dir. acc. |
 |---|---:|---:|---:|---:|
-| **XGBoost** | **0.209** | **0.258** | **3.35%** | **58.6%** |
+| **XGBoost** | **0.209** | **0.258** | **3.35%** | 58.6% |
 | LightGBM | 0.249 | 0.301 | 4.00% | 55.2% |
 | Random Forest | 0.262 | 0.306 | 4.19% | 54.0% |
+| **Ensemble (all 6)** | 0.268 | 0.309 | 4.28% | **62.1%** |
 | Kronos + fixed-income | 0.271 | 0.312 | 4.32% | 50.6% |
 | Naive (last price) | 0.303 | 0.344 | 4.84% | 1.1% |
 | Linear Regression | 0.351 | 0.397 | 5.61% | 49.4% |
 | Kronos-base (plain) | 1.038 | 1.081 | 16.57% | 46.6% |
 
 ![Metric comparison](outputs/fig_metric_comparison.png)
+
+## The ensemble -- aggregating all models with confidence
+
+The ensemble combines all six models (Linear Regression, Random Forest,
+XGBoost, LightGBM, Kronos-base, Kronos+fixed-income) into a single forecast
+with a confidence score. Each model is weighted by the inverse of its
+backtest RMSE (better models get more weight), and the confidence score
+measures how tightly the models agree: when they cluster around the same
+value, confidence is high; when they disagree, it falls.
+
+The ensemble's headline property is **the best directional accuracy in the
+study (62.1%)** -- it beats even XGBoost (58.6%) on direction, at a modest
+cost in point accuracy (MAE 0.268 vs 0.209). This is the classic ensemble
+trade-off: averaging across models with partly independent errors smooths
+out individual misjudgements and produces a more robust direction call, even
+though no single member is being followed exactly.
+
+### Live forecast at 1 / 7 / 14 / 30 days
+
+From the last known close (6.441 USD/lb on 2026-07-31), with confidence
+score **0.54** (moderate -- the models disagree on near-term direction):
+
+| Horizon | Forecast | Change | 80% interval | 95% interval |
+|---|---:|---:|---|---|
+| 1 day | 6.423 | -0.27% | [6.29, 6.51] | [6.13, 6.51] |
+| 7 days | 6.363 | -1.21% | [6.04, 6.53] | [5.61, 6.53] |
+| 14 days | 6.403 | -0.60% | [5.95, 6.67] | [5.41, 6.67] |
+| 30 days | 6.492 | +0.80% | [5.93, 6.92] | [5.38, 6.92] |
+
+![Ensemble horizon summary](outputs/ensemble_horizon_summary.png)
+
+![Ensemble live forecast](outputs/ensemble_live_forecast.png)
+
+The intervals widen with horizon (from +/-2% at 1 day to +/-8% at 30 days),
+reflecting genuine model disagreement rather than a fitted distribution.
+The honest reading: **flat copper over the next month** -- the point
+forecast stays within 1% of the current price at every horizon, and the 80%
+interval at 30 days (5.93-6.92) comfortably includes the current price.
 
 ## Analysis
 
@@ -139,22 +178,24 @@ linear coefficients while trees simply split around them.
 
 ## Conclusions
 
-1. **Best overall model: XGBoost** (MAE 0.209 USD/lb, ~3.4% MAPE, 58.6%
-   directional accuracy) -- best on every metric, and the only model with a
-   useful edge on direction.
-2. **Gradient-boosted trees > deep foundation model** for this task. All
+1. **Best point model: XGBoost** (MAE 0.209 USD/lb, ~3.4% MAPE, 58.6%
+   directional accuracy) -- best point accuracy in the study.
+2. **Best direction model: the ensemble** (62.1% directional accuracy, MAE
+   0.268) -- aggregating all six models with inverse-RMSE weighting gives the
+   most robust direction call, at a modest point-accuracy cost. This is the
+   model to use when the decision is "up or down", not "exact price".
+3. **Gradient-boosted trees > deep foundation model** for this task. All
    three classical tree ensembles beat both Kronos variants. The pretrained
    foundation model's advantage in raw sequence modelling does not transfer
    to daily commodity bars without heavy correction.
-3. **The fixed-income series adds real value** -- it rescues Kronos from
+4. **The fixed-income series adds real value** -- it rescues Kronos from
    worst-in-study to mid-pack, and it is the top feature in the best model.
-4. **Direction remains hard**: the best directional accuracy is 58.6%, and
-   naive persistence of direction is near 1% only because copper moved
-   almost monotonically inside the measured windows -- treat direction
-   metrics with caution.
-5. **Live outlook (as of 2026-07-31): flat to mildly rising** copper over 30
-   trading days (+1% to +7.5% from the classical models). The Kronos bearish
-   calls (-9% to -15%) are discounted due to its poor backtest record.
+5. **Direction remains hard**: even the ensemble's 62.1% is only modestly
+   above a coin flip -- treat direction metrics with caution.
+6. **Live outlook (as of 2026-07-31): flat copper** over the next month.
+   The ensemble's 30-day point forecast is +0.8% (6.49 USD/lb) with an 80%
+   interval of 5.93-6.92 and a confidence score of 0.54 -- the models
+   disagree on near-term direction, so the honest call is "no clear move".
 
 *Caveat: three evaluation windows is a small sample -- differences of a few
 hundredths in MAE between the top models are within noise. The ranking of

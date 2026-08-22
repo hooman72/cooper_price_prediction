@@ -106,6 +106,9 @@ AGENTS.md    guidance for AI agents working on this repo
 - [x] Step 4b — Fixed-income residual-correction blend on top of Kronos.
 - [x] Step 4c — Classical ML (Linear Regression / Random Forest / XGBoost /
       LightGBM) on engineered features, same backtest protocol.
+- [x] Step 4d — Ensemble of all 6 models (inverse-RMSE weighting) with
+      confidence score, forecasting at 1/7/14/30 days. Best directional
+      accuracy (62.1%).
 - [x] Step 5 — Comparison visuals + `results.md` (analysis-only report).
 - [x] Step 6 — EDA, managerial interpretation, final report (PDFs) +
       executed notebook.

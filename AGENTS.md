@@ -74,6 +74,12 @@ script or notebook.
   (metric bars, forecast paths, per-origin MAE, directional accuracy,
   feature importance, correlation heatmap) into `outputs/`. `results.md` at
   the repo root is the **analysis-only report** (no implementation details).
+- Step 4d complete: `src/predict_ensemble.py` aggregates all six models
+  (inverse-RMSE weighting) with a confidence score from model agreement,
+  producing point + 80%/95% interval forecasts at 1/7/14/30 trading days.
+  Tables `ensemble_backtest`, `ensemble_forecast`; charts
+  `outputs/ensemble_live_forecast.png`, `outputs/ensemble_horizon_summary.png`.
+  **Best directional accuracy in the study (62.1%)** at MAE 0.268.
 - Step 6 complete: `docs/managerial_interpretation.md` answers the brief's
   four managerial questions; `docs/final_report.md` is the 4-page assembled
   report (goal, data, EDA, models, interpretation, next steps). Both are
