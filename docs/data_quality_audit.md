@@ -102,12 +102,24 @@ day's actual volatility rather than a flat average.
 
 ### Missing days (gaps in the series)
 
-- **copper_futures** — 178 missing business days over 2001–2026. These are
-  **US market holidays** (non-trading days), not data loss. We do not
-  fabricate rows for them.
-- **usd_irr** — weekend gaps plus one 11-day gap in Mar 2001 (Norouz). No
-  rows are inserted.
-- **fixed_income** — perfectly continuous daily series, zero gaps.
+Systematic check with `src/date_gap_analysis.py` (re-runnable; re-verify after
+appending new data).
+
+- **copper_futures** -- 178 missing business days over 2001-2026, all real
+  COMEX closures: 146 US federal holidays, 29 Good Fridays, plus the 9/11
+  shutdown (2001-09-12/13) and Christmas Eve 2001-12-24. Additionally 36
+  Sunday rows are genuine thin-volume Globex electronic sessions logged on
+  Sunday dates -- real data, not corruption. **No spurious gaps; nothing to
+  fill.**
+- **usd_irr** -- 849 missing days excluding Fridays (Iran's weekly closed
+  day). Breakdown: 467 Thursdays (the pre-2009 Iranian weekend / half-day),
+  367 Iranian public holidays recognised by the `holidays` library, and 15
+  residual days that are also Iranian holidays the library misses (Esfand
+  27-28 Nowruz-eve, Farvardin 5, Azar 16, Dey 17, Mordad 31, the 2022 July
+  strikes block, ...). **100% of gaps are explained by the Iranian calendar;
+  no spurious gaps; nothing to fill.**
+- **fixed_income** -- perfectly continuous daily series (7 days/week,
+  2001-03-27 .. 2026-05-05, 9,171 days). Zero gaps.
 
 > We deliberately do not insert synthetic rows for non-trading days. The
 > modeling step (Step 3) will align series with joins and forward-fill macro
