@@ -6,7 +6,9 @@ Step 1 of the copper-price prediction project.
 Reads the raw source files (copper futures, USD-to-IRR exchange rate, and the
 fixed-income / risk-free weekly return series), cleans them, merges the files
 that cover overlapping date ranges, and writes everything into a single SQLite
-database at ``data/copper_market.db``.
+database at ``data/copper_market.db``. Five US macro series fetched from the
+FRED API (see ``fetch_fred_data.py``) are loaded into ``fred_<series>`` tables
+alongside the three original sources.
 
 The script is idempotent: running it again drops and recreates the tables, so
 the database always reflects the current raw inputs.
@@ -35,6 +37,10 @@ COPPER_FILE_2 = RAW_DIR / "Copper Futures Historical Data2020to2026.csv"
 USD_FILE_1 = RAW_DIR / "usd_price_2001to2025.xlsx"
 USD_FILE_2 = RAW_DIR / "usd_price_2011to2026.xlsx"
 FIXED_INCOME_FILE = RAW_DIR / "fixed_income_historical.csv"
+
+# FRED macro series (fetched by src/fetch_fred_data.py). Each CSV has columns
+# observation_date, <SERIES_ID>. Loaded into a table named fred_<series_id>.
+FRED_SERIES: list[str] = ["UNRATE", "FEDFUNDS", "CPIAUCSL", "DTWEXBGS", "INDPRO"]
 
 
 # ---------------------------------------------------------------------------
@@ -166,6 +172,34 @@ def load_fixed_income() -> pd.DataFrame:
     return df
 
 
+def load_fred_series(series_id: str) -> pd.DataFrame:
+    """Load one FRED macro series from ``data/<series_id>.csv``.
+
+    The CSVs are written verbatim by ``fetch_fred_data.py`` with columns
+    ``observation_date, <series_id>``. We normalise to ``date`` / ``value``
+    so every FRED table shares the same two-column layout regardless of the
+    underlying series (rate, index, percent). FRED marks missing observations
+    as ``"."``; ``fetch_fred_data.py`` already converts those to NaN, so rows
+    with no value are dropped here.
+    """
+    path = RAW_DIR / f"{series_id}.csv"
+    if not path.exists():
+        raise FileNotFoundError(
+            f"{path} not found. Run `python src/fetch_fred_data.py` first."
+        )
+    df = pd.read_csv(path)
+    df["date"] = pd.to_datetime(df["observation_date"], errors="coerce").dt.normalize()
+    df["value"] = pd.to_numeric(df[series_id], errors="coerce")
+    df = (
+        df[["date", "value"]]
+        .dropna(subset=["date", "value"])
+        .drop_duplicates(subset="date", keep="last")
+        .sort_values("date")
+        .reset_index(drop=True)
+    )
+    return df
+
+
 # ---------------------------------------------------------------------------
 # Database writer
 # ---------------------------------------------------------------------------
@@ -194,13 +228,53 @@ CREATE TABLE IF NOT EXISTS fixed_income (
     weekly_return REAL    NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS fred_unrate (
+    id    INTEGER PRIMARY KEY AUTOINCREMENT,
+    date  TEXT NOT NULL UNIQUE,
+    value REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS fred_fedfunds (
+    id    INTEGER PRIMARY KEY AUTOINCREMENT,
+    date  TEXT NOT NULL UNIQUE,
+    value REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS fred_cpiaucsl (
+    id    INTEGER PRIMARY KEY AUTOINCREMENT,
+    date  TEXT NOT NULL UNIQUE,
+    value REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS fred_dtwexbgs (
+    id    INTEGER PRIMARY KEY AUTOINCREMENT,
+    date  TEXT NOT NULL UNIQUE,
+    value REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS fred_indpro (
+    id    INTEGER PRIMARY KEY AUTOINCREMENT,
+    date  TEXT NOT NULL UNIQUE,
+    value REAL NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_copper_date   ON copper_futures(date);
 CREATE INDEX IF NOT EXISTS idx_usd_date      ON usd_irr(date);
 CREATE INDEX IF NOT EXISTS idx_fi_date       ON fixed_income(date);
+CREATE INDEX IF NOT EXISTS idx_fred_unrate_date     ON fred_unrate(date);
+CREATE INDEX IF NOT EXISTS idx_fred_fedfunds_date   ON fred_fedfunds(date);
+CREATE INDEX IF NOT EXISTS idx_fred_cpiaucsl_date   ON fred_cpiaucsl(date);
+CREATE INDEX IF NOT EXISTS idx_fred_dtwexbgs_date   ON fred_dtwexbgs(date);
+CREATE INDEX IF NOT EXISTS idx_fred_indpro_date     ON fred_indpro(date);
 """
 
 
-def write_to_sqlite(copper: pd.DataFrame, usd: pd.DataFrame, fi: pd.DataFrame) -> None:
+def write_to_sqlite(
+    copper: pd.DataFrame,
+    usd: pd.DataFrame,
+    fi: pd.DataFrame,
+    fred: dict[str, pd.DataFrame],
+) -> None:
     """Create the database (replacing any existing file) and insert the data."""
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     if DB_PATH.exists():
@@ -225,6 +299,12 @@ def write_to_sqlite(copper: pd.DataFrame, usd: pd.DataFrame, fi: pd.DataFrame) -
             if_exists="append", index=False,
             chunksize=500,
         )
+        for series_id, series_df in fred.items():
+            series_df.to_sql(
+                f"fred_{series_id.lower()}", conn,
+                if_exists="append", index=False,
+                chunksize=500,
+            )
         conn.commit()
     finally:
         conn.close()
@@ -248,8 +328,15 @@ def main() -> None:
     fi = load_fixed_income()
     print(f"    rows: {len(fi):,}  range: {fi['date'].min().date()} .. {fi['date'].max().date()}")
 
+    fred: dict[str, pd.DataFrame] = {}
+    for sid in FRED_SERIES:
+        print(f"  loading FRED {sid} ...")
+        s = load_fred_series(sid)
+        print(f"    rows: {len(s):,}  range: {s['date'].min().date()} .. {s['date'].max().date()}")
+        fred[sid] = s
+
     print("  writing SQLite tables ...")
-    write_to_sqlite(copper, usd, fi)
+    write_to_sqlite(copper, usd, fi, fred)
 
     size_kb = DB_PATH.stat().st_size / 1024
     print(f"Done. Database size: {size_kb:,.1f} KB")
