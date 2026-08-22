@@ -63,7 +63,9 @@ AGENTS.md    guidance for AI agents working on this repo
 ## Roadmap
 
 - [x] Step 1 — Build SQLite database from raw files, merge overlapping sources.
-- [ ] Step 2 — Exploratory data analysis (date alignment, gaps, correlations).
+- [x] Step 2 — Data quality audit: detect anomalies (decimal-point, impossible
+      precision, change_pct mismatch, broken OHLC) and impute missing data
+      (copper volume, USD persian_date). Clean tables keep originals + flags.
 - [ ] Step 3 — Feature engineering (lags, rolling stats, technical indicators).
 - [ ] Step 4 — Model training and evaluation.
 - [ ] Step 5 — Results, backtesting, and report.
@@ -71,6 +73,6 @@ AGENTS.md    guidance for AI agents working on this repo
 ## Tech stack
 
 - Python 3.14
-- pandas, openpyxl
+- pandas, numpy, scikit-learn, openpyxl, jdatetime
 - SQLite (standard library `sqlite3`)
 - git
