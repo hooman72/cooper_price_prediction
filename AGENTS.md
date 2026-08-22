@@ -40,6 +40,19 @@ script or notebook.
   inserted into `usd_irr_clean` with the price linearly interpolated in equal
   steps between the surrounding observed prices, rounded to whole rials, and
   flagged `missing_day` (**3,126 inserted rows**, total `usd_irr_clean` 16,845).
+- Step 4a complete: `src/predict_kronos.py` forecasts copper with
+  `NeoQuasar/Kronos-base` (vendored `external/Kronos`). Backtest on 3 rolling
+  origins with MAE/RMSE/MAPE/DirAcc vs a naive baseline (table
+  `kronos_backtest`), plus a live 30-day forecast (table `kronos_forecast`,
+  chart `outputs/kronos_live_forecast.png`). Plain Kronos **loses to naive**
+  (MAE 1.05 vs 0.30) -- daily bars are outside its 5-min-dominant training data.
+- Step 4b complete: `src/predict_kronos_exog.py` blends the fixed-income
+  series via a RidgeCV residual correction on Kronos' 30-day drift (the
+  tokenizer's fixed OHLCV+amount input cannot take exogenous channels without
+  retraining). The blend **beats both** Kronos and naive (MAE 0.27 / RMSE 0.31
+  / MAPE 4.3%). Tables `kronos_fi_backtest`, `kronos_fi_forecast`; chart
+  `outputs/kronos_fi_live_forecast.png`. Full write-up:
+  `docs/kronos_forecasting.md`. Shared helpers: `src/kronos_utils.py`.
 
 ## Key data notes (important for future steps)
 
@@ -64,6 +77,12 @@ script or notebook.
 - The `data/` folder holds both raw sources and the generated `.db` file. The `.db` is
   git-ignored (regenerable); raw sources are tracked.
 - No virtual environment is currently in use; packages are installed globally.
+- **Kronos steps (4a/4b) use a dedicated venv** `.venv` on Python 3.12, because
+  the Kronos repo pins `pandas==2.2.2` / `matplotlib==3.9.3` (no 3.14 wheels).
+  Frozen deps: `requirements-kronos.txt`. Kronos itself is vendored under
+  `external/Kronos` (MIT) and imported via `sys.path`, not pip-installed. Model
+  weights (`NeoQuasar/Kronos-base`, 102M params) cache in the HuggingFace user
+  cache on first run. Run the Kronos scripts with `.venv/Scripts/python`.
 
 ## How to rebuild the database
 

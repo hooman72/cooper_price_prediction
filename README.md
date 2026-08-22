@@ -41,21 +41,38 @@ stored as `NULL`.
 
 ## Setup
 
-```bash
-pip install -r requirements.txt
-python src/build_database.py
-```
+Two environments:
 
-This (re)creates `data/copper_market.db`.
+- **Data pipeline (Steps 1-3)** -- system Python:
+  ```bash
+  pip install -r requirements.txt
+  python src/build_database.py
+  ```
+  This (re)creates `data/copper_market.db`.
+
+- **Kronos forecasting (Steps 4a/4b)** -- project venv (Python 3.12; the repo
+  pins `pandas==2.2.2` / `matplotlib==3.9.3`, which have no 3.14 wheels):
+  ```bash
+  py -3.12 -m venv .venv
+  .venv/Scripts/python -m pip install -r requirements-kronos.txt
+  .venv/Scripts/python src/predict_kronos.py       # Step 4a
+  .venv/Scripts/python src/predict_kronos_exog.py  # Step 4b
+  ```
+  Kronos itself is vendored under `external/Kronos` (MIT) and imported from
+  there -- it is not pip-installed. Model weights (`NeoQuasar/Kronos-base`,
+  102M params) download to the HuggingFace user cache on first run.
 
 ## Project layout
 
 ```
 data/        raw source files + generated SQLite database
 docs/        project brief and supporting documentation
+external/    vendored third-party code (Kronos)
+outputs/     forecast charts (generated)
 scripts/     one-off analysis / utility scripts (future steps)
 src/         main pipeline code (ingestion, features, models, ...)
-requirements.txt
+requirements.txt        data-pipeline dependencies (system Python 3.14)
+requirements-kronos.txt frozen venv for the Kronos steps (Python 3.12)
 README.md
 AGENTS.md    guidance for AI agents working on this repo
 ```
@@ -66,9 +83,14 @@ AGENTS.md    guidance for AI agents working on this repo
 - [x] Step 2 — Data quality audit: detect anomalies (decimal-point, impossible
       precision, change_pct mismatch, broken OHLC) and impute missing data
       (copper volume, USD persian_date). Clean tables keep originals + flags.
-- [ ] Step 3 — Feature engineering (lags, rolling stats, technical indicators).
-- [ ] Step 4 — Model training and evaluation.
+- [x] Step 2s — Date-gap analysis; USD/IRR made gapless by interpolation.
+- [x] Step 4a — Kronos-base forecasting + MAE/RMSE backtest vs naive baseline.
+- [x] Step 4b — Fixed-income residual-correction blend on top of Kronos.
 - [ ] Step 5 — Results, backtesting, and report.
+
+See `docs/kronos_forecasting.md` for the full Step 4 write-up: plain
+Kronos-base loses to the naive baseline on daily data (MAE 1.05 vs 0.30), but
+the fixed-income blend beats both (MAE 0.27).
 
 ## Tech stack
 
