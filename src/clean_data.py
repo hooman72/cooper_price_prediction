@@ -118,8 +118,12 @@ def decimal_places(value: object) -> int:
 
 
 def _to_clean_frame(df: pd.DataFrame, value_columns: list[str]) -> pd.DataFrame:
-    """Copy ``df`` and add the audit columns (all initialised empty/zero)."""
-    out = df.copy()
+    """Copy ``df`` and add the audit columns (all initialised empty/zero).
+
+    The source ``id`` column is dropped: the clean tables key on ``date``
+    alone (it is unique), which keeps inserted gap-fill rows trivial.
+    """
+    out = df.drop(columns=["id"]).copy()
     out["is_modified"] = 0
     out["modification_reason"] = pd.NA
     for col in value_columns:
@@ -302,15 +306,25 @@ def clean_copper(conn: sqlite3.Connection) -> pd.DataFrame:
 # ---------------------------------------------------------------------------
 # USD cleaning
 # ---------------------------------------------------------------------------
+def _to_jalali(ts: pd.Timestamp) -> str:
+    """Format a Gregorian timestamp as an ISO Jalali (Persian) date string."""
+    j = jdatetime.date.fromgregorian(day=ts.day, month=ts.month, year=ts.year)
+    return f"{j.year:04d}-{j.month:02d}-{j.day:02d}"
+
+
 def clean_usd(conn: sqlite3.Connection) -> pd.DataFrame:
     """Build the ``usd_irr_clean`` table.
 
     Corrections:
       * R1 injected single-day price spike that reverts -> interpolate (flagged)
-      * R2 precision anomaly (>2 decimals) ->9299.000001) -> round to int (flagged)
+      * R2 precision anomaly (>2 decimals) -> round to int (flagged)
       * missing persian_date -> derived from the Gregorian date with the Jalali
         calendar (jdatetime); validated to reproduce the 13,398 known values
         exactly (flagged)
+      * missing calendar days (Fridays, pre-2009 Thursdays, Iranian holidays)
+        -> new row inserted with the price linearly interpolated between the
+        surrounding observed prices, rounded to whole rials, flagged
+        ``missing_day`` so synthetic rows are always identifiable
     """
     df = pd.read_sql("SELECT * FROM usd_irr", conn)
     df["date"] = pd.to_datetime(df["date"])
@@ -347,12 +361,38 @@ def clean_usd(conn: sqlite3.Connection) -> pd.DataFrame:
     # --- Missing persian_date -> derive from Gregorian via Jalali calendar ---
     missing_pd = out["persian_date"].isna()
     if missing_pd.any():
-        def to_jalali(d: pd.Timestamp) -> str:
-            j = jdatetime.date.fromgregorian(date=d.date())
-            return f"{j.year:04d}-{j.month:02d}-{j.day:02d}"
-        out.loc[missing_pd, "persian_date"] = out.loc[missing_pd, "date"].apply(to_jalali)
+        out.loc[missing_pd, "persian_date"] = out.loc[missing_pd, "date"].apply(_to_jalali)
         out.loc[missing_pd, "is_modified"] = 1
         out.loc[missing_pd, "modification_reason"] = "missing_persian_date"
+
+    # --- Missing days -> insert rows with linearly interpolated price ---
+    # The USD/IRR series follows the Tehran calendar: Friday is always closed,
+    # Thursday was closed before the 2009 weekend reform, plus Iranian public
+    # holidays (the Nowruz block can be ~2 weeks long). To make the series
+    # gapless on the calendar, each missing day gets a new row whose price is
+    # interpolated in equal steps between the surrounding observed prices
+    # (e.g. Thu 100, Sat 200 -> Fri 150; a multi-day holiday block gets a
+    # proportional ramp). Inserted rows keep whole-rial prices, a Jalali date,
+    # and the ``missing_day`` flag so they are always identifiable.
+    out["date"] = out["date"].dt.normalize()
+    full = pd.date_range(out["date"].min(), out["date"].max(), freq="D")
+    missing_days = full.difference(out["date"])
+    if len(missing_days):
+        inserted = pd.DataFrame({"date": missing_days})
+        inserted["usd_price"] = np.nan
+        out = pd.concat([out, inserted], ignore_index=True)
+        out = out.sort_values("date").reset_index(drop=True)
+        out["usd_price"] = out["usd_price"].interpolate(
+            method="linear", limit_direction="both"
+        ).round().astype(float)
+        # Inserted rows are the ones with no persian_date yet (every source
+        # row either had one or had it derived above).
+        is_new = out["persian_date"].isna()
+        out.loc[is_new, "persian_date"] = (
+            out.loc[is_new, "date"].apply(_to_jalali)
+        )
+        out.loc[is_new, "is_modified"] = 1
+        out.loc[is_new, "modification_reason"] = "missing_day"
 
     out = out.drop(columns=["prev_price"])
     out["date"] = out["date"].dt.strftime("%Y-%m-%d %H:%M:%S")
@@ -385,10 +425,9 @@ def _drop_clean_tables(conn: sqlite3.Connection) -> None:
 def _create_clean_table(conn: sqlite3.Connection, name: str, df: pd.DataFrame) -> None:
     cols = []
     for col in df.columns:
-        if col == "id":
-            cols.append("id INTEGER PRIMARY KEY AUTOINCREMENT")
-        elif col == "date":
-            cols.append("date TEXT NOT NULL UNIQUE")
+        if col == "date":
+            # date is the primary key of the clean tables (unique by design).
+            cols.append("date TEXT PRIMARY KEY")
         elif col in ("persian_date", "original_persian_date"):
             cols.append(f"{col} TEXT")
         elif col == "is_modified":

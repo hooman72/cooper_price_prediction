@@ -109,28 +109,33 @@ appending new data).
   COMEX closures: 146 US federal holidays, 29 Good Fridays, plus the 9/11
   shutdown (2001-09-12/13) and Christmas Eve 2001-12-24. Additionally 36
   Sunday rows are genuine thin-volume Globex electronic sessions logged on
-  Sunday dates -- real data, not corruption. **No spurious gaps; nothing to
-  fill.**
+  Sunday dates -- real data, not corruption. **No spurious gaps.** We do not
+  insert rows for non-trading days (a closed exchange has no price to
+  estimate).
 - **usd_irr** -- 849 missing days excluding Fridays (Iran's weekly closed
   day). Breakdown: 467 Thursdays (the pre-2009 Iranian weekend / half-day),
   367 Iranian public holidays recognised by the `holidays` library, and 15
-  residual days that are also Iranian holidays the library misses (Esfand
-  27-28 Nowruz-eve, Farvardin 5, Azar 16, Dey 17, Mordad 31, the 2022 July
-  strikes block, ...). **100% of gaps are explained by the Iranian calendar;
-  no spurious gaps; nothing to fill.**
+  residual days that are also Iranian holidays the library misses. **100% of
+  gaps are explained by the Iranian calendar.** Unlike copper, a gapless
+  calendar series is useful here, so `usd_irr_clean` **fills every missing
+  day**: each inserted row's price is linearly interpolated in equal steps
+  between the surrounding observed prices (single closed day -> midpoint,
+  e.g. Thu 591,000 / Sat 588,500 -> Fri 589,750; multi-day blocks like the
+  Nowruz week get a proportional ramp), rounded to whole rials, given a
+  Jalali `persian_date`, and flagged `missing_day` (**3,126 inserted rows**).
 - **fixed_income** -- perfectly continuous daily series (7 days/week,
   2001-03-27 .. 2026-05-05, 9,171 days). Zero gaps.
 
-> We deliberately do not insert synthetic rows for non-trading days. The
-> modeling step (Step 3) will align series with joins and forward-fill macro
-> features as needed.
+> Copper and fixed income keep their natural trading calendars; only USD/IRR
+> is made gapless. Synthetic USD rows are always identifiable via the
+> `missing_day` flag, so modelling can include or exclude them explicitly.
 
 ## Summary of modifications
 
 | table | rows | modified | reasons |
 |---|---|---|---|
 | copper_futures_clean | 6,532 | 138 | 93 missing_volume, 42 ohlc_violation, 3 decimal_point |
-| usd_irr_clean | 13,719 | 519 | 321 missing_persian_date, 195 precision_anomaly, 3 decimal_point |
+| usd_irr_clean | 16,845 | 3,645 | 3,126 missing_day, 321 missing_persian_date, 195 precision_anomaly, 3 decimal_point |
 | fixed_income_clean | 9,171 | 0 | — |
 
 ## Clean-table schema
@@ -138,13 +143,16 @@ appending new data).
 Each clean table mirrors its source plus audit columns:
 
 ```
+date                TEXT PRIMARY KEY,
 <original columns ...>,
-is_modified        INTEGER  -- 1 if any field was changed/imputed
+is_modified        INTEGER  -- 1 if any field was changed/imputed/row inserted
 modification_reason TEXT   -- 'decimal_point', 'precision_anomaly',
                             -- 'change_pct_mismatch', 'ohlc_violation',
-                            -- 'missing_volume', 'missing_persian_date', NULL
+                            -- 'missing_volume', 'missing_persian_date',
+                            -- 'missing_day', NULL
 original_<field>   REAL/TEXT -- pre-correction value for each changed field
 ```
 
-Original tables are left untouched. Run `python src/clean_data.py` to
-(re)build the clean tables.
+The clean tables drop the source ``id`` column and key on ``date`` (unique by
+design), which keeps inserted gap-fill rows trivial. Original tables are left
+untouched. Run `python src/clean_data.py` to (re)build the clean tables.
