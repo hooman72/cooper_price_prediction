@@ -86,25 +86,34 @@ def make_models() -> dict[str, object]:
     }
 
 
-def recursive_forecast(model, history_df: pd.DataFrame, future_idx: pd.DatetimeIndex) -> pd.DataFrame:
+def recursive_forecast(
+    model,
+    history_df: pd.DataFrame,
+    future_idx: pd.DatetimeIndex,
+    feature_cols: list[str] | None = None,
+) -> pd.DataFrame:
     """
     Roll ``model`` forward over ``future_idx`` one day at a time.
 
     ``history_df`` is the feature frame up to (and including) the origin; each
     predicted close is appended and all features recomputed before the next
-    step, mirroring Kronos' autoregressive rollout.
+    step, mirroring Kronos' autoregressive rollout. ``feature_cols`` defaults
+    to the module's FEATURE_COLS and can be overridden for comparisons that
+    use a different feature set (e.g. src/compare_feature_sets.py).
     """
     from features import build_features  # noqa: PLC0415  (recomputes from close)
 
+    if feature_cols is None:
+        feature_cols = FEATURE_COLS
     hist = history_df.copy()
     preds: list[float] = []
     last_price = float(hist["close"].iloc[-1])
     for step_date in future_idx:
         # Macro features cannot be recomputed from close alone; hold them at
         # their last observed values (forward-fill) during the rollout.
-        hist[FEATURE_COLS] = hist[FEATURE_COLS].ffill()
+        hist[feature_cols] = hist[feature_cols].ffill()
         row = hist.iloc[[-1]]
-        x = row[FEATURE_COLS].values.reshape(1, -1)
+        x = row[feature_cols].values.reshape(1, -1)
         yhat_ret = float(model.predict(x)[0])
         yhat = last_price * (1.0 + yhat_ret)
         preds.append(yhat)
@@ -126,17 +135,21 @@ def build_features_from_close(close: pd.Series, volume: pd.Series | None) -> pd.
 
     A light re-derivation used inside the recursive rollout: rebuilds the
     full feature frame from the (extended) close series and returns only the
-    row of the newest date. Macro columns cannot be recomputed from close
-    alone and are held at their last observed values (forward-filled).
+    row of the newest date. Macro columns (FRED US macro + fixed-income)
+    cannot be recomputed from close alone and are held at their last observed
+    values (forward-filled) by the caller. ``range_frac`` (intraday range)
+    likewise cannot be recomputed from close alone and is forward-filled.
     """
     df = pd.DataFrame(index=close.index)
     df["ret_1d"] = close.pct_change()
     df["ret_5d"] = close.pct_change(5)
-    for w in (5, 10, 20):
-        df[f"ma_{w}d_dist"] = close / close.rolling(w).mean() - 1.0
+    ma20 = close.rolling(20).mean()
+    df["ma_20d_dist"] = close / ma20 - 1.0
     df["vol_5d"] = df["ret_1d"].rolling(5).std() * np.sqrt(252)
     for lag in (1, 2, 3, 5):
         df[f"delta_{lag}d"] = close.diff(lag)
+    sd20 = close.rolling(20).std()
+    df["boll_pctb"] = (close - ma20) / (2.0 * sd20.replace(0.0, np.nan))
     return df
 
 

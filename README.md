@@ -29,6 +29,15 @@ All raw files live under `data/`. They are ingested into a single SQLite databas
 | `usd_price_2001to2025.xlsx` | 1980-03 → 2025-05 | `usd_irr` |
 | `usd_price_2011to2026.xlsx` | 2011-11 → 2026-05 | `usd_irr` |
 | `fixed_income_historical.csv` | 2001-03 → 2026-05 | `fixed_income` |
+| `UNRATE.csv` | 1948-01 → 2026-07 | `fred_unrate` |
+| `FEDFUNDS.csv` | 1954-07 → 2026-07 | `fred_fedfunds` |
+| `CPIAUCSL.csv` | 1947-01 → 2026-07 | `fred_cpiaucsl` |
+| `DTWEXBGS.csv` | 2006-01 → 2026-08 | `fred_dtwexbgs` |
+| `INDPRO.csv` | 1919-01 → 2026-07 | `fred_indpro` |
+
+The five `*.csv` files starting with `UNRATE` are fetched from the FRED API
+by `src/fetch_fred_data.py` (requires a `fed_api_key` entry in `data/.env`).
+They are tracked in git as raw sources, like the others.
 
 ### Merge strategy
 
@@ -107,17 +116,40 @@ AGENTS.md    guidance for AI agents working on this repo
 - [x] Step 4c — Classical ML (Linear Regression / Random Forest / XGBoost /
       LightGBM) on engineered features, same backtest protocol.
 - [x] Step 4d — Ensemble of all 6 models (inverse-RMSE weighting) with
-      confidence score, forecasting at 1/7/14/30 days. Best directional
-      accuracy (62.1%).
+      confidence score, forecasting at 1/7/14/30 days.
 - [x] Step 5 — Comparison visuals + `results.md` (analysis-only report).
 - [x] Step 6 — EDA, managerial interpretation, final report (PDFs) +
       executed notebook.
+- [x] Step 7 — Five FRED US-macro series (UNRATE, FEDFUNDS, CPIAUCSL,
+      DTWEXBGS, INDPRO) fetched from the St. Louis Fed API and added to the
+      database as `fred_*` tables (`src/fetch_fred_data.py`,
+      `src/add_macro_tables.py`). Integrated into the copper-USD feature
+      set (monthly series release-lag shifted to avoid look-ahead). A
+      controlled comparison (`src/compare_feature_sets.py`) showed the FRED
+      features carry no daily-frequency signal for copper beyond the
+      price-derived features.
+- [x] Step 8 — Three-leg prediction architecture for the rial price of
+      copper: copper in USD (`src/features.py`, `src/predict_baselines.py`,
+      `src/predict_ensemble.py`), USD/IRR (`src/features_usd.py`,
+      `src/predict_usd.py`), and the combined copper-in-IRR product
+      (`src/predict_copper_irr.py`). USD/IRR removed from the copper
+      feature set (it is unrelated to the dollar price of copper and now
+      has its own model). Visuals in `src/visualize_results.py`.
+- [x] Step 9 — Data-driven feature engineering: candidate pools for both
+      legs (technical indicators, longer horizons, lags, drawdown, OHLC
+      structure) pruned by forward-then-backward greedy selection under
+      walk-forward CV (`src/features_extended.py`,
+      `src/features_usd_extended.py`). Copper: 18 → 16 features, CV MAE
+      -3.85%. USD/IRR: 16 → 8 features, CV MAE -21.9% (directional
+      accuracy up to 59.8%).
 
-See `results.md` for the model comparison: **XGBoost wins** (MAE 0.209), all
-three tree ensembles beat both Kronos variants, and plain Kronos trails even
-the naive baseline. Managerial interpretation and the 4-page final report are
-in `docs/` (both as `.md` and `.pdf`); the executed notebook is
-`notebooks/copper_analysis.ipynb`.
+See `results.md` for the full model comparison across all three legs. The
+best copper-USD point model is Random Forest (MAE 0.268 USD/lb); USD/IRR is
+a random walk in levels (naive wins on point error) but up to 60%
+directionally forecastable; the combined copper-in-IRR naive baseline wins
+on point error but the optimized best pair cuts that gap by 14%. Managerial
+interpretation and the 4-page final report are in `docs/` (both as `.md`
+and `.pdf`); the executed notebook is `notebooks/copper_analysis.ipynb`.
 
 ## Tech stack
 

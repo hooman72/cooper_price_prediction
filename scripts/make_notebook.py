@@ -42,10 +42,10 @@ managerial interpretation. It reuses the committed modules in `src/` so the
 notebook stays in sync with the reproducible scripts. The companion
 repository (code + data lineage): https://github.com/hooman72/cooper_price_prediction
 
-**Task**: predict copper futures prices from historical OHLCV data, the
-USD/IRR exchange rate, and a fixed-income (risk-free rate) series, and
-evaluate models with interpretable metrics (MAE, RMSE, MAPE, directional
-accuracy).
+**Task**: predict the **rial price of copper** by decomposing it into three
+legs -- copper in USD, the USD/IRR exchange rate, and their combined product
+-- and evaluate each with interpretable metrics (MAE, RMSE, MAPE,
+directional accuracy).
 """)
 
 md("""## 1. Data preparation

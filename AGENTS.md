@@ -87,6 +87,47 @@ script or notebook.
   `scripts/make_notebook.py` generates and executes
   `notebooks/copper_analysis.ipynb` (the brief's required notebook).
   Public repo: https://github.com/hooman72/cooper_price_prediction
+- Step 7 complete: five FRED US-macro series (UNRATE, FEDFUNDS, CPIAUCSL,
+  DTWEXBGS, INDPRO) fetched from the St. Louis Fed API (`src/fetch_fred_data.py`)
+  and added to the database as `fred_*` tables (`src/add_macro_tables.py`,
+  non-destructive -- preserves all downstream tables). Integrated into the
+  copper-USD feature set in `src/features.py` (monthly series release-lag
+  shifted one month; CPI/INDPRO as YoY; DTWEXBGS as momentum + mean distance).
+  `src/compare_feature_sets.py` runs a controlled A/B/C comparison proving
+  the FRED features carry no daily-frequency signal for copper beyond the
+  price-derived features (variant C MAE 0.224 vs variant B 0.228 on the
+  same 2006-start window -- within noise).
+- Step 8 complete: three-leg prediction architecture for the rial price of
+  copper. **Leg 1 -- copper in USD**: `src/features.py` (17 features, USD/IRR
+  removed) + `src/predict_baselines.py` + `src/predict_ensemble.py`.
+  **Leg 2 -- USD/IRR**: `src/features_usd.py` (15 log-space features) +
+  `src/predict_usd.py` (backtest origins 2026-01-30/02-27/03-23, the last
+  three month-ends with 30 future common trading days; rial series ends
+  2026-05-04). **Leg 3 -- copper in IRR**: `src/predict_copper_irr.py`
+  (elementwise product of the two legs, both out-of-sample). USD/IRR is a
+  random walk in levels (naive wins on MAE) but 56% directionally
+  forecastable (linear regression). Combined: naive wins on point error
+  (compounding overshoot) but best pair (RF+LinReg) reaches 57.5%
+  directional accuracy. Charts: `outputs/usd_live_forecast.png`,
+  `outputs/copper_irr_live_forecast.png`, `outputs/fig_usd_backtest.png`,
+  `outputs/fig_copper_irr_backtest.png`. `results.md`,
+  `docs/final_report.md`, `docs/managerial_interpretation.md` all rewritten
+  for the three-leg architecture.
+- Step 9 complete: data-driven feature engineering. `src/features_extended.py`
+  builds a 37-candidate pool (RSI, ATR, volume z-score, intraday OHLC
+  structure, longer-horizon returns/volatility, lagged returns, 50-day MA
+  distance) and runs forward-then-backward greedy selection under 5-fold
+  walk-forward CV with LightGBM. Copper set: 18 -> 16 features (added
+  `range_frac`, `boll_pctb`; dropped `cpi_yoy`, `dtwex_ma20_dist`,
+  `ma_5d_dist`, `ma_10d_dist`), CV MAE -3.85%. `src/features_usd_extended.py`
+  does the same for the USD/IRR leg: 16 -> 8 features (dropped all local
+  fixed-income, CPI, dollar index, most price lags; kept MA distances,
+  multi-day log deltas, 5-day lagged return, fed funds), CV MAE -21.9%.
+  Backtest results: copper-USD best is Random Forest (MAE 0.268, DirAcc
+  54.0%); USD/IRR Random Forest DirAcc jumped 50.6% -> 59.8%, linear
+  regression MAE nearly tied with naive; combined best-pair MAE -14%.
+  Tables `feature_selection_history`, `feature_selection_chosen`,
+  `usd_feature_selection_history`, `usd_feature_selection_chosen`.
 
 ## Key data notes (important for future steps)
 

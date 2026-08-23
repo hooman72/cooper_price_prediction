@@ -236,6 +236,89 @@ def fig_feature_correlation() -> None:
     print("saved fig_feature_correlation.png")
 
 
+def fig_usd_backtest() -> None:
+    """USD/IRR backtest: MAE by model, normalised MAPE comparison."""
+    with _connect() as con:
+        usd_bt = pd.read_sql_query("SELECT * FROM usd_backtest", con)
+    agg = usd_bt.groupby("model")[["MAE", "MAPE_pct", "DirAcc_pct"]].mean()
+    agg = agg.reindex([m for m in MODEL_LABELS if m in agg.index])
+    fig, axes = plt.subplots(1, 2, figsize=(13, 5))
+
+    ax = axes[0]
+    bars = ax.bar([MODEL_LABELS[m] for m in agg.index], agg["MAE"],
+                  color=[PALETTE[m] for m in agg.index], edgecolor="black", lw=0.5)
+    ax.set_title("USD/IRR forecast MAE (lower is better)")
+    ax.set_ylabel("MAE (rial)")
+    ax.tick_params(axis="x", rotation=45)
+    ax.grid(axis="y", alpha=0.3)
+    for b, v in zip(bars, agg["MAE"]):
+        ax.text(b.get_x() + b.get_width() / 2, v, f"{v / 1000:.0f}k",
+                ha="center", va="bottom", fontsize=9)
+
+    ax = axes[1]
+    bars = ax.bar([MODEL_LABELS[m] for m in agg.index], agg["DirAcc_pct"],
+                  color=[PALETTE[m] for m in agg.index], edgecolor="black", lw=0.5)
+    ax.axhline(50, color="red", ls="--", lw=1, label="Coin flip")
+    ax.set_title("USD/IRR directional accuracy")
+    ax.set_ylabel("Directional accuracy (%)")
+    ax.tick_params(axis="x", rotation=45)
+    ax.grid(axis="y", alpha=0.3)
+    ax.legend()
+    for b, v in zip(bars, agg["DirAcc_pct"]):
+        ax.text(b.get_x() + b.get_width() / 2, v + 0.5, f"{v:.1f}%",
+                ha="center", va="bottom", fontsize=9)
+    fig.suptitle("USD/IRR 30-day forecast error by model "
+                 "(mean over 3 backtest origins, rial-calendar)")
+    fig.tight_layout()
+    fig.savefig(OUTPUTS_DIR / "fig_usd_backtest.png", dpi=150)
+    plt.close(fig)
+    print("saved fig_usd_backtest.png")
+
+
+def fig_copper_irr_backtest() -> None:
+    """Combined copper-in-IRR backtest: MAE by model pair (top 10 + naive)."""
+    with _connect() as con:
+        bt = pd.read_sql_query("SELECT * FROM copper_irr_backtest", con)
+    agg = (bt.groupby(["model_copper", "model_usd"])[
+               ["MAE", "MAPE_pct", "DirAcc_pct"]
+           ].mean().sort_values("MAE"))
+    top = agg.head(8).copy()
+    if ("naive", "naive") in agg.index:
+        top = pd.concat([top, agg.loc[["naive"]]])
+    labels = [f"{c} + {u}" for c, u in top.index]
+
+    fig, axes = plt.subplots(1, 2, figsize=(15, 5.5))
+    colors = ["#9e9e9e" if "naive" in l else "#1F4E79" for l in labels]
+
+    ax = axes[0]
+    bars = ax.bar(labels, top["MAE"], color=colors, edgecolor="black", lw=0.5)
+    ax.set_title("Copper-in-IRR combined MAE (lower is better)")
+    ax.set_ylabel("MAE (rial/lb)")
+    ax.tick_params(axis="x", rotation=60)
+    ax.grid(axis="y", alpha=0.3)
+    for b, v in zip(bars, top["MAE"]):
+        ax.text(b.get_x() + b.get_width() / 2, v, f"{v / 1e6:.2f}M",
+                ha="center", va="bottom", fontsize=9)
+
+    ax = axes[1]
+    bars = ax.bar(labels, top["DirAcc_pct"], color=colors, edgecolor="black", lw=0.5)
+    ax.axhline(50, color="red", ls="--", lw=1, label="Coin flip")
+    ax.set_title("Copper-in-IRR directional accuracy")
+    ax.set_ylabel("Directional accuracy (%)")
+    ax.tick_params(axis="x", rotation=60)
+    ax.grid(axis="y", alpha=0.3)
+    ax.legend()
+    for b, v in zip(bars, top["DirAcc_pct"]):
+        ax.text(b.get_x() + b.get_width() / 2, v + 0.5, f"{v:.1f}%",
+                ha="center", va="bottom", fontsize=9)
+    fig.suptitle("Copper priced in IRR: combined two-leg forecast vs naive "
+                 "(mean over 3 origins, USD/IRR calendar)")
+    fig.tight_layout()
+    fig.savefig(OUTPUTS_DIR / "fig_copper_irr_backtest.png", dpi=150)
+    plt.close(fig)
+    print("saved fig_copper_irr_backtest.png")
+
+
 def main() -> None:
     OUTPUTS_DIR.mkdir(exist_ok=True)
     bt = load_backtest_all()
@@ -248,6 +331,8 @@ def main() -> None:
     fig_directional_accuracy(bt)
     fig_feature_importance()
     fig_feature_correlation()
+    fig_usd_backtest()
+    fig_copper_irr_backtest()
     print(f"\nAll charts written to {OUTPUTS_DIR}")
 
 
